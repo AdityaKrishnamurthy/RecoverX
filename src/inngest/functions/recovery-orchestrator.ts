@@ -1,17 +1,50 @@
 import { inngest } from "../client";
 import prisma from "@/lib/prisma";
 import { diagnoseCaseById } from "@/lib/ai/engine";
+import { recoveryPolicy } from "@/lib/recovery-policy";
 
 export const executeRecoveryWorkflow = inngest.createFunction(
   {
     id: "execute-recovery-workflow",
     name: "Execute Autonomous Recovery Workflow",
     triggers: [{ event: "recovery/case.triggered" }],
+    concurrency: { limit: 1, key: "event.data.caseId" },
   },
   async ({ event, step }) => {
     const { caseId } = (event.data || {}) as { caseId: string };
 
-    // Step 1: Diagnosis & Classification
+    const checkPolicy = async () => {
+      const caseItem = await prisma.case.findUnique({
+        where: { id: caseId },
+        include: { interventions: true },
+      });
+      if (!caseItem) throw new Error("Case missing");
+      const decision = recoveryPolicy(caseItem.type, caseItem.status, caseItem.interventions);
+      if (decision.action === "halt" && decision.reason === "MAX_ATTEMPTS_REACHED") {
+        await prisma.$transaction([
+          prisma.case.update({ where: { id: caseId }, data: { status: "STOPPED" } }),
+          prisma.auditLogEntry.create({
+            data: {
+              caseId,
+              actor: "AGENT",
+              action: "STOPPING_RULE_TRIGGERED",
+              detail: JSON.stringify({ reason: decision.reason, attemptCount: caseItem.interventions.length }),
+            },
+          }),
+        ]);
+      }
+      return decision;
+    };
+
+    let decision = await step.run("check-stopping-rules", checkPolicy);
+    let deferrals = 0;
+    while (decision.action === "wait") {
+      await step.sleepUntil(`cooldown-${deferrals}`, new Date(decision.until));
+      decision = await step.run(`recheck-stopping-rules-${deferrals++}`, checkPolicy);
+    }
+    if (decision.action === "halt") return { status: decision.status, reason: decision.reason };
+
+    // Diagnosis and classification
     await step.run("diagnose-case", async () => {
       const existingCase = await prisma.case.findUnique({
         where: { id: caseId },
@@ -33,47 +66,6 @@ export const executeRecoveryWorkflow = inngest.createFunction(
         },
       };
     });
-
-    // Step 2: Stopping Rule Check (Max Attempts & Expiry)
-    const stoppingRuleCheck = await step.run("check-stopping-rules", async () => {
-      const caseItem = await prisma.case.findUnique({
-        where: { id: caseId },
-        include: { interventions: true },
-      });
-
-      if (!caseItem) throw new Error("Case missing");
-
-      const MAX_ATTEMPTS = caseItem.type === "RECEIVABLE_OVERDUE" ? 4 : 3;
-      const attemptCount = caseItem.interventions.length;
-
-      if (attemptCount >= MAX_ATTEMPTS) {
-        await prisma.case.update({
-          where: { id: caseId },
-          data: { status: "STOPPED" },
-        });
-
-        await prisma.auditLogEntry.create({
-          data: {
-            caseId,
-            actor: "AGENT",
-            action: "STOPPING_RULE_TRIGGERED",
-            detail: JSON.stringify({
-              reason: `Stopping rule enforced: reached maximum allowed attempts (${MAX_ATTEMPTS}).`,
-              attemptCount,
-              workflowType: caseItem.type,
-            }),
-          },
-        });
-
-        return { shouldHalt: true, reason: "MAX_ATTEMPTS_REACHED", attemptCount };
-      }
-
-      return { shouldHalt: false, reason: null, attemptCount };
-    });
-
-    if (stoppingRuleCheck.shouldHalt) {
-      return { status: "STOPPED", reason: stoppingRuleCheck.reason };
-    }
 
     // Step 3: Create & Schedule Intervention Decision
     const interventionDecision = await step.run("record-intervention-decision", async () => {

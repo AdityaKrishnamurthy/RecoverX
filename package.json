@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx tests/recovery-engine.test.ts",
+    "test": "vitest run",
     "seed": "tsx prisma/seed.ts",
     "postinstall": "prisma skills sync || exit 0"
   },
@@ -47,6 +47,7 @@
     "prisma": "^6.19.3",
     "tailwindcss": "^4",
     "tsx": "^4.23.12",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "4.1.11"
   }
 }

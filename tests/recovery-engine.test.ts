@@ -1,124 +1,149 @@
+import { afterAll, expect, test, vi } from "vitest";
 import { classifyPaymentFailure } from "@/lib/detection/payment-retry";
 import { classifyCheckoutAbandonment } from "@/lib/detection/checkout-abandonment";
 import { classifySubscriptionFailure } from "@/lib/detection/subscription-failure";
 import { classifyReceivableAging } from "@/lib/detection/receivable-overdue";
 import { preclassifyCase } from "@/lib/detection";
 import { generateDeterministicDiagnosis } from "@/lib/ai/diagnose";
+import { executeWithFallback } from "@/lib/ai/provider";
 import { IngestionEventSchema } from "@/lib/validation/event-schema";
-import { formatAuditLogsAsJSON, formatAuditLogsAsCSV, AuditExportRecord } from "@/lib/export/audit-export";
+import { formatAuditLogsAsJSON, formatAuditLogsAsCSV, type AuditExportRecord } from "@/lib/export/audit-export";
+import { recoveryPolicy } from "@/lib/recovery-policy";
 import prisma from "@/lib/prisma";
 
-let passed = 0;
-let failed = 0;
+afterAll(() => prisma.$disconnect());
 
-function assert(condition: boolean, testName: string) {
-  if (condition) {
-    console.log(`✓ PASS: ${testName}`);
-    passed++;
-  } else {
-    console.error(`✗ FAIL: ${testName}`);
-    failed++;
-  }
-}
+test("classifies payment timeouts as retryable", () => {
+  expect(classifyPaymentFailure({ errorCode: "network_timeout" }))
+    .toMatchObject({ category: "NETWORK_TIMEOUT", retryable: true });
+});
 
-async function runTests() {
-  console.log("=== RUNNING RECOVERX AUTOMATED TEST SUITE ===\n");
+test("does not retry an expired card", () => {
+  expect(classifyPaymentFailure({ errorCode: "expired_card" }))
+    .toMatchObject({ category: "EXPIRED_CARD", retryable: false });
+});
 
-  // 1. Detection Engine Tests
-  const paymentClass = classifyPaymentFailure({ errorCode: "network_timeout" });
-  assert(paymentClass.category === "NETWORK_TIMEOUT" && paymentClass.retryable === true, "Detection: Payment network timeout is retryable");
+test("makes a shipping-stage dropoff eligible for an incentive", () => {
+  expect(classifyCheckoutAbandonment({ dropoffStep: "shipping", sessionDurationSeconds: 120 }, 150))
+    .toMatchObject({ dropoffStage: "SHIPPING", incentiveEligible: true });
+});
 
-  const paymentExpired = classifyPaymentFailure({ errorCode: "expired_card" });
-  assert(paymentExpired.category === "EXPIRED_CARD" && paymentExpired.retryable === false, "Detection: Expired card is not retryable");
+test("asks for a card update when a subscription card expires", () => {
+  expect(classifySubscriptionFailure({ failureReason: "card_expired", consecutiveFailedCycles: 2 }))
+    .toMatchObject({ reasonCategory: "CARD_EXPIRED", actionRequired: "REQUEST_CARD_UPDATE" });
+});
 
-  const checkoutClass = classifyCheckoutAbandonment({ dropoffStep: "shipping", sessionDurationSeconds: 120 }, 150);
-  assert(checkoutClass.dropoffStage === "SHIPPING" && checkoutClass.incentiveEligible === true, "Detection: Checkout dropoff at shipping is incentive-eligible");
+test("escalates a 75-day overdue receivable", () => {
+  expect(classifyReceivableAging({ daysOverdue: 75 }, 8000))
+    .toMatchObject({ agingBucket: "DELINQUENT_61_90", collectionStrategy: "EXECUTIVE_ESCALATION" });
+});
 
-  const subClass = classifySubscriptionFailure({ failureReason: "card_expired", consecutiveFailedCycles: 2 });
-  assert(subClass.reasonCategory === "CARD_EXPIRED" && subClass.actionRequired === "REQUEST_CARD_UPDATE", "Detection: Subscription card expiration requires card update");
+test("preclassifies insufficient funds", () => {
+  expect(preclassifyCase("PAYMENT_RETRY", { errorCode: "insufficient_funds" }, 500))
+    .toMatchObject({ category: "INSUFFICIENT_FUNDS" });
+});
 
-  const arClass = classifyReceivableAging({ daysOverdue: 75 }, 8000);
-  assert(arClass.agingBucket === "DELINQUENT_61_90" && arClass.collectionStrategy === "EXECUTIVE_ESCALATION", "Detection: 75 days AR overdue triggers executive escalation");
+const context = {
+  caseId: "test-case-1",
+  type: "PAYMENT_RETRY",
+  amount: 500,
+  currency: "INR",
+  customerName: "Acme Corp",
+  customerEmail: "acme@example.test",
+  customerSegment: "ENTERPRISE",
+  rawEventPayload: { errorCode: "network_timeout" },
+};
 
-  const preclass = preclassifyCase("PAYMENT_RETRY", { errorCode: "insufficient_funds" }, 500);
-  assert("category" in preclass && preclass.category === "INSUFFICIENT_FUNDS", "Detection: preclassifyCase works for payment retry");
+test("recommends retrying a network timeout using deterministic rules", () => {
+  const diagnosis = generateDeterministicDiagnosis(context);
+  expect(diagnosis.recommendedAction).toBe("RETRY_PAYMENT");
+  expect(diagnosis.confidence).toBeGreaterThan(0.8);
+});
 
-  // 2. Deterministic AI Diagnosis Fallback Tests
-  const diagContext = {
-    caseId: "test-case-1",
-    type: "PAYMENT_RETRY",
-    amount: 500,
-    currency: "USD",
-    customerName: "Acme Corp",
-    customerEmail: "acme@example.com",
-    customerSegment: "ENTERPRISE",
-    rawEventPayload: { errorCode: "network_timeout" },
-  };
-  const diag = generateDeterministicDiagnosis(diagContext);
-  assert(diag.recommendedAction === "RETRY_PAYMENT" && diag.confidence > 0.8, "AI: Deterministic diagnosis recommends RETRY_PAYMENT for network timeout");
-
-  // 3. Validation Schema Tests
-  const validEvent = {
+test("validates an ingestion event", () => {
+  const parsed = IngestionEventSchema.safeParse({
     eventType: "PAYMENT_FAILED",
     amount: 250,
-    currency: "USD",
-    customer: {
-      name: "John Doe",
-      email: "john@example.com",
-      phone: "+1234567890",
-      segment: "VIP",
-    },
+    currency: "INR",
+    customer: { name: "Test Customer", email: "customer@example.test", segment: "VIP" },
     payload: { errorCode: "issuer_declined" },
-  };
-  const parseValid = IngestionEventSchema.safeParse(validEvent);
-  assert(parseValid.success, "Validation: IngestionEventSchema parses valid payload");
+  });
+  expect(parsed.success).toBe(true);
+});
 
-  const invalidEvent = {
-    eventType: "INVALID_EVENT_TYPE",
-    amount: -10,
-    currency: "US",
-  };
-  const parseInvalid = IngestionEventSchema.safeParse(invalidEvent);
-  assert(!parseInvalid.success, "Validation: IngestionEventSchema rejects invalid payload");
+test("rejects an invalid ingestion event", () => {
+  expect(IngestionEventSchema.safeParse({ eventType: "INVALID", amount: -10, currency: "US" }).success)
+    .toBe(false);
+});
 
-  // 4. Audit Export Formatting Tests
-  const sampleRecords: AuditExportRecord[] = [
-    {
-      auditId: "aud_1",
-      caseId: "case_1",
-      caseType: "PAYMENT_RETRY",
-      customerName: "Acme Corp",
-      customerEmail: "acme@example.com",
-      actor: "AGENT",
-      action: "REVENUE_RECOVERED",
-      timestamp: new Date().toISOString(),
-      detail: { summary: "Recovered $500" },
-    },
-  ];
-  const jsonExport = formatAuditLogsAsJSON(sampleRecords);
-  assert(jsonExport.includes("aud_1") && jsonExport.includes("Acme Corp"), "Export: formatAuditLogsAsJSON generates valid JSON string");
+const records: AuditExportRecord[] = [{
+  auditId: "aud_1",
+  caseId: "case_1",
+  caseType: "PAYMENT_RETRY",
+  customerName: "Acme Corp",
+  customerEmail: "acme@example.test",
+  actor: "AGENT",
+  action: "REVENUE_RECOVERED",
+  timestamp: "2026-06-01T12:00:00Z",
+  detail: { summary: "Recovered ₹500" },
+}];
 
-  const csvExport = formatAuditLogsAsCSV(sampleRecords);
-  assert(csvExport.includes("Audit ID") && csvExport.includes("aud_1"), "Export: formatAuditLogsAsCSV generates valid CSV string");
+test("exports the audit record as JSON", () => {
+  const exported = formatAuditLogsAsJSON(records);
+  expect(exported).toContain("aud_1");
+  expect(exported).toContain("Acme Corp");
+});
 
-  // 5. Database Verification
-  const caseCount = await prisma.case.count();
-  const customerCount = await prisma.customer.count();
-  const auditCount = await prisma.auditLogEntry.count();
-  assert(caseCount > 0 && customerCount > 0 && auditCount > 0, `Database: Seeded records present (cases: ${caseCount}, customers: ${customerCount}, audits: ${auditCount})`);
+test("exports the audit record as CSV", () => {
+  const exported = formatAuditLogsAsCSV(records);
+  expect(exported).toContain("Audit ID");
+  expect(exported).toContain("aud_1");
+});
 
-  console.log("\n========================================");
-  console.log(`RESULTS: ${passed} passed, ${failed} failed`);
-  console.log("========================================");
+test("seeds cases, customers and audits in a disposable database", async () => {
+  await expect(prisma.case.count()).resolves.toBe(52);
+  await expect(prisma.customer.count()).resolves.toBe(12);
+  await expect(prisma.auditLogEntry.count()).resolves.toBe(52);
+});
 
-  await prisma.$disconnect();
+test("stops an inactive case even before its first attempt", () => {
+  expect(recoveryPolicy("PAYMENT_RETRY", "STOPPED", []))
+    .toEqual({ action: "halt", reason: "TERMINAL_CASE", status: "STOPPED" });
+});
 
-  if (failed > 0) {
-    process.exit(1);
+test.each([["PAYMENT_RETRY", 3], ["RECEIVABLE_OVERDUE", 4]])("limits %s to %i attempts", (type, cap) => {
+  const yesterday = { createdAt: new Date(0), executedAt: null };
+  expect(recoveryPolicy(type, "INTERVENING", Array(cap - 1).fill(yesterday))).toEqual({ action: "proceed" });
+  expect(recoveryPolicy(type, "INTERVENING", Array(cap).fill(yesterday)))
+    .toEqual({ action: "halt", reason: "MAX_ATTEMPTS_REACHED", status: "STOPPED" });
+});
+
+test("waits 15 minutes from the most recent completed intervention", () => {
+  const intervention = { createdAt: new Date(0), executedAt: new Date(2000) };
+  expect(recoveryPolicy("PAYMENT_RETRY", "INTERVENING", [intervention], 30_000))
+    .toEqual({ action: "wait", until: 902_000 });
+  expect(recoveryPolicy("PAYMENT_RETRY", "INTERVENING", [intervention], 902_000))
+    .toEqual({ action: "proceed" });
+});
+
+test("escalates at the 60-day boundary", () => {
+  expect(classifyReceivableAging({ daysOverdue: 59 }, 1000).collectionStrategy).toBe("PROMISE_TO_PAY_CAPTURE");
+  expect(classifyReceivableAging({ daysOverdue: 60 }, 1000).collectionStrategy).toBe("EXECUTIVE_ESCALATION");
+});
+
+test("uses a deterministic diagnosis when every provider fails", async () => {
+  for (const key of ["GROQ_API_KEY", "MISTRAL_API_KEY", "NVIDIA_API_KEY", "GEMINI_API_KEY"]) {
+    vi.stubEnv(key, "test-provider-key-never-sent");
   }
-}
-
-runTests().catch((err) => {
-  console.error("Test runner error:", err);
-  process.exit(1);
+  try {
+    const result = await executeWithFallback(async () => { throw new Error("Provider unavailable"); },
+      () => generateDeterministicDiagnosis(context));
+    expect(result.provider).toBe("deterministic");
+    expect(result.result.recommendedAction).toBe("RETRY_PAYMENT");
+    expect(result.attempts.map(({ provider, success }) => [provider, success])).toEqual([
+      ["groq", false], ["mistral", false], ["nvidia", false], ["gemini", false], ["deterministic", true],
+    ]);
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });
