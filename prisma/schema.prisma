@@ -23,7 +23,7 @@ model Case {
   type                String            // PAYMENT_RETRY | CHECKOUT_ABANDONMENT | SUBSCRIPTION_FAILURE | RECEIVABLE_OVERDUE
   status              String            @default("DETECTED") // DETECTED | DIAGNOSING | INTERVENING | RECOVERED | ESCALATED | STOPPED | EXPIRED
   amount              Float
-  currency            String            @default("USD")
+  currency            String            @default("INR")
   riskScore           Float             @default(0.5)
   diagnosis           String?
   diagnosisConfidence Float?

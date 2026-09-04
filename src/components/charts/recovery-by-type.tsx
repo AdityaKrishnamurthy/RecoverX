@@ -2,6 +2,7 @@
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { WorkflowTypeBadge } from "@/components/status-badge";
+import { formatMoney } from "@/lib/money";
 
 export interface WorkflowMetric {
   type: string;
@@ -23,7 +24,7 @@ export function RecoveryByType({ metrics }: RecoveryByTypeProps) {
       <CardHeader className="p-6 pb-4">
         <CardTitle className="text-sm font-semibold">Recovery Performance by Workflow</CardTitle>
         <CardDescription className="text-xs">
-          Forensic breakdown of recovered dollars vs at-risk capital across all 4 recovery channels.
+          Simulated recovery and at-risk totals for INR cases.
         </CardDescription>
       </CardHeader>
       <CardContent className="p-6 pt-0 space-y-5">
@@ -44,10 +45,10 @@ export function RecoveryByType({ metrics }: RecoveryByTypeProps) {
 
                 <div className="flex items-center gap-3 font-mono">
                   <span className="text-muted-foreground text-xs">
-                    At Risk: <strong className="text-foreground">${item.totalAtRisk.toLocaleString()}</strong>
+                    At Risk: <strong className="text-foreground">{formatMoney(item.totalAtRisk)}</strong>
                   </span>
                   <span className="text-emerald-600 font-bold text-xs">
-                    Recovered: ${item.totalRecovered.toLocaleString()} ({rate.toFixed(1)}%)
+                    Recovered: {formatMoney(item.totalRecovered)} ({rate.toFixed(1)}%)
                   </span>
                 </div>
               </div>

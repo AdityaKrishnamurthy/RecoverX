@@ -5,19 +5,22 @@ import { RecoveryByType, WorkflowMetric } from "@/components/charts/recovery-by-
 import { StoppingRuleFunnel } from "@/components/charts/stopping-rule-funnel";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Award } from "lucide-react";
+import { DEMO_CURRENCY, formatMoney } from "@/lib/money";
 
 export const dynamic = "force-dynamic";
 
 export default async function AnalyticsPage() {
   const cases = await prisma.case.findMany({
-    include: { customer: true, interventions: true },
+    include: { _count: { select: { auditLogs: true } } },
   });
 
-  const totalAtRisk = cases.reduce((acc, c) => acc + c.amount, 0);
-  const totalRecovered = cases.reduce((acc, c) => acc + (c.recoveredAmount || 0), 0);
+  const inrCases = cases.filter((c) => c.currency === DEMO_CURRENCY);
+  const totalAtRisk = inrCases.reduce((acc, c) => acc + c.amount, 0);
+  const totalRecovered = inrCases.reduce((acc, c) => acc + (c.recoveredAmount || 0), 0);
   const recoveredCasesCount = cases.filter((c) => c.status === "RECOVERED").length;
   const escalatedCasesCount = cases.filter((c) => c.status === "ESCALATED").length;
   const stoppedCasesCount = cases.filter((c) => c.status === "STOPPED").length;
+  const auditedCasesCount = cases.filter((c) => c._count.auditLogs > 0).length;
   const activeCasesCount = cases.filter((c) => c.status === "INTERVENING" || c.status === "DETECTED" || c.status === "DIAGNOSING").length;
 
   const recoveryRate = cases.length > 0 ? (recoveredCasesCount / cases.length) * 100 : 0;
@@ -31,7 +34,7 @@ export default async function AnalyticsPage() {
   ];
 
   const workflowMetrics: WorkflowMetric[] = workflowTypes.map((type) => {
-    const typeCases = cases.filter((c) => c.type === type);
+    const typeCases = inrCases.filter((c) => c.type === type);
     const typeRisk = typeCases.reduce((acc, c) => acc + c.amount, 0);
     const typeRec = typeCases.reduce((acc, c) => acc + (c.recoveredAmount || 0), 0);
     const typeRecCount = typeCases.filter((c) => c.status === "RECOVERED").length;
@@ -50,7 +53,7 @@ export default async function AnalyticsPage() {
     totalRecovered,
     recoveryRate,
     activeCasesCount,
-    currency: "USD",
+    currency: DEMO_CURRENCY,
   };
 
   return (
@@ -80,10 +83,10 @@ export default async function AnalyticsPage() {
           <CardHeader className="p-6 pb-3">
             <CardTitle className="text-sm font-semibold text-emerald-700 dark:text-emerald-400 flex items-center gap-2">
               <Award className="size-4" />
-              Buildathon Benchmark Verification
+              Simulated Recovery Outcomes
             </CardTitle>
             <CardDescription className="text-xs">
-              Direct validation against PRD Success Criteria &quot;The Bar&quot;.
+              Monetary totals include INR cases. Every payment and outreach action is simulated.
             </CardDescription>
           </CardHeader>
           <CardContent className="p-6 pt-0 space-y-3 text-xs">
@@ -91,21 +94,23 @@ export default async function AnalyticsPage() {
               <div className="p-3 rounded-lg border border-border/60 bg-card">
                 <div className="text-muted-foreground text-[11px]">Measured Money Recovered</div>
                 <div className="text-lg font-bold font-mono text-emerald-600 mt-1 tabular-nums">
-                  ${totalRecovered.toLocaleString()}
+                  {formatMoney(totalRecovered)}
                 </div>
-                <div className="text-[10px] text-muted-foreground mt-0.5">Across {recoveredCasesCount} verified cases</div>
+                <div className="text-[10px] text-muted-foreground mt-0.5">
+                  Across {inrCases.filter((c) => c.status === "RECOVERED").length} INR cases
+                </div>
               </div>
 
               <div className="p-3 rounded-lg border border-border/60 bg-card">
-                <div className="text-muted-foreground text-[11px]">Stopping Rules Enforced</div>
+                <div className="text-muted-foreground text-[11px]">Stopped Cases</div>
                 <div className="text-lg font-bold font-mono text-foreground mt-1 tabular-nums">
-                  100%
+                  {stoppedCasesCount}
                 </div>
                 <div className="text-[10px] text-muted-foreground mt-0.5">Max attempts / cool-down rules</div>
               </div>
 
               <div className="p-3 rounded-lg border border-border/60 bg-card">
-                <div className="text-muted-foreground text-[11px]">Compliant Escalations</div>
+                <div className="text-muted-foreground text-[11px]">Escalated Cases</div>
                 <div className="text-lg font-bold font-mono text-rose-600 mt-1 tabular-nums">
                   {escalatedCasesCount} Cases
                 </div>
@@ -113,9 +118,9 @@ export default async function AnalyticsPage() {
               </div>
 
               <div className="p-3 rounded-lg border border-border/60 bg-card">
-                <div className="text-muted-foreground text-[11px]">Audit Trail Completeness</div>
+                <div className="text-muted-foreground text-[11px]">Cases With Audit Entries</div>
                 <div className="text-lg font-bold font-mono text-purple-600 mt-1 tabular-nums">
-                  Zero Gaps
+                  {auditedCasesCount} / {cases.length}
                 </div>
                 <div className="text-[10px] text-muted-foreground mt-0.5">Every step forensically logged</div>
               </div>

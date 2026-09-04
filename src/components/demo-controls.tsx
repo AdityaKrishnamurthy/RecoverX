@@ -41,8 +41,8 @@ export function DemoControls() {
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [eventType, setEventType] = useState("PAYMENT_FAILED");
-  const [amount, setAmount] = useState("350");
-  const [currency, setCurrency] = useState("USD");
+  const [amount, setAmount] = useState("3500");
+  const [currency, setCurrency] = useState("INR");
   const [customerName, setCustomerName] = useState("Apex Global Inc");
   const [customerEmail, setCustomerEmail] = useState("billing@apexglobal.io");
   const [isSubmitting, setIsSubmitting] = useState(false);

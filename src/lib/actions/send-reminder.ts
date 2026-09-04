@@ -1,3 +1,4 @@
+import { formatMoney } from "@/lib/money";
 import prisma from "@/lib/prisma";
 
 export async function executeSendReminder(interventionId: string) {
@@ -13,14 +14,14 @@ export async function executeSendReminder(interventionId: string) {
 
   // Standard or Hinglish-flavored copy
   const messageCopy = isIndianCustomer
-    ? `Namaste ${caseItem.customer.name}, aapka payment of ${caseItem.currency} ${caseItem.amount} pending hai. Please complete it here: https://pay.recovery.io/inv/${caseItem.id.slice(0, 8)}`
-    : `Hi ${caseItem.customer.name}, friendly reminder regarding your pending balance of ${caseItem.currency} ${caseItem.amount}. Review statement and pay securely: https://pay.recovery.io/inv/${caseItem.id.slice(0, 8)}`;
+    ? `Namaste ${caseItem.customer.name}, aapka payment of ${formatMoney(caseItem.amount, caseItem.currency)} pending hai. Please complete it here: https://pay.recovery.io/inv/${caseItem.id.slice(0, 8)}`
+    : `Hi ${caseItem.customer.name}, friendly reminder regarding your pending balance of ${formatMoney(caseItem.amount, caseItem.currency)}. Review statement and pay securely: https://pay.recovery.io/inv/${caseItem.id.slice(0, 8)}`;
 
   // Simulation: 60% probability of clearing or confirming promise-to-pay
   const isRecovered = Math.random() < 0.60;
 
   const outcomeMessage = isRecovered
-    ? `[SIMULATED] Reminder delivered via ${intervention.channel || "Email/SMS"}. Customer clicked link and settled invoice ${caseItem.currency} ${caseItem.amount}.`
+    ? `[SIMULATED] Reminder delivered via ${intervention.channel || "Email/SMS"}. Customer clicked link and settled invoice ${formatMoney(caseItem.amount, caseItem.currency)}.`
     : `[SIMULATED] Reminder dispatched to ${caseItem.customer.email}. Delivery confirmed (HTTP 200). Awaiting customer payment.`;
 
   await prisma.intervention.update({

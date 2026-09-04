@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { diagnoseAllPendingCases } from "@/lib/ai/engine";
+import { DEMO_CURRENCY } from "@/lib/money";
 
 export const dynamic = "force-dynamic";
 
@@ -36,8 +37,8 @@ export async function POST() {
         data: {
           type: "PAYMENT_RETRY",
           status: "DETECTED",
-          amount: 250 + i * 80,
-          currency: "USD",
+          amount: 2500 + i * 800,
+          currency: DEMO_CURRENCY,
           customerId: createdCustomers[0].id,
         },
       });
@@ -54,8 +55,8 @@ export async function POST() {
         data: {
           type: "CHECKOUT_ABANDONMENT",
           status: "DETECTED",
-          amount: 140 + i * 35,
-          currency: "USD",
+          amount: 1400 + i * 350,
+          currency: DEMO_CURRENCY,
           customerId: createdCustomers[3].id,
         },
       });
@@ -72,8 +73,8 @@ export async function POST() {
         data: {
           type: "SUBSCRIPTION_FAILURE",
           status: "DETECTED",
-          amount: 199,
-          currency: "USD",
+          amount: 4999,
+          currency: DEMO_CURRENCY,
           customerId: createdCustomers[2].id,
         },
       });
@@ -90,8 +91,8 @@ export async function POST() {
         data: {
           type: "RECEIVABLE_OVERDUE",
           status: "DETECTED",
-          amount: 4500 + i * 1200,
-          currency: "USD",
+          amount: 45000 + i * 12000,
+          currency: DEMO_CURRENCY,
           customerId: createdCustomers[1].id,
         },
       });

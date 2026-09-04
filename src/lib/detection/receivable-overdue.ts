@@ -1,3 +1,5 @@
+import { demoThreshold } from "@/lib/money";
+
 export interface ReceivableAgingClassification {
   agingBucket: "CURRENT_0_30" | "AGING_31_60" | "DELINQUENT_61_90" | "CRITICAL_90_PLUS";
   daysOverdue: number;
@@ -7,7 +9,8 @@ export interface ReceivableAgingClassification {
 
 export function classifyReceivableAging(
   payload: Record<string, unknown>,
-  amount: number
+  amount: number,
+  currency = "USD",
 ): ReceivableAgingClassification {
   const days = Number(payload.daysOverdue || 0);
 
@@ -20,7 +23,7 @@ export function classifyReceivableAging(
     };
   }
 
-  if (days >= 60 || amount > 15000) {
+  if (days >= 60 || amount > demoThreshold(15000, currency)) {
     return {
       agingBucket: "DELINQUENT_61_90",
       daysOverdue: days,

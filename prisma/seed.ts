@@ -1,4 +1,5 @@
 import { PrismaClient } from "@prisma/client";
+import { DEMO_CURRENCY, formatMoney } from "../src/lib/money";
 
 const prisma = new PrismaClient();
 
@@ -47,9 +48,8 @@ async function main() {
   for (let i = 1; i <= 13; i++) {
     const cust = createdCustomers[i % createdCustomers.length];
     const decline = paymentDeclineCodes[i % paymentDeclineCodes.length];
-    const isINR = i % 3 === 0;
-    const amount = isINR ? 4500 + i * 1250 : 120 + i * 45;
-    const currency = isINR ? "INR" : "USD";
+    const amount = 4500 + i * 1250;
+    const currency = DEMO_CURRENCY;
 
     const caseItem = await prisma.case.create({
       data: {
@@ -89,7 +89,7 @@ async function main() {
         action: "SIGNAL_DETECTED",
         detail: JSON.stringify({
           signal: "PAYMENT_FAILED",
-          summary: `Payment of ${currency} ${amount} failed with ${decline.code}`,
+          summary: `Payment of ${formatMoney(amount)} failed with ${decline.code}`,
           metadata: eventPayload,
         }),
       },
@@ -107,9 +107,8 @@ async function main() {
   for (let i = 1; i <= 13; i++) {
     const cust = createdCustomers[(i + 2) % createdCustomers.length];
     const dropoff = checkoutDropoffSteps[i % checkoutDropoffSteps.length];
-    const isINR = i % 2 === 0;
-    const amount = isINR ? 3200 + i * 850 : 85 + i * 35;
-    const currency = isINR ? "INR" : "USD";
+    const amount = 3200 + i * 850;
+    const currency = DEMO_CURRENCY;
 
     const caseItem = await prisma.case.create({
       data: {
@@ -149,7 +148,7 @@ async function main() {
         action: "SIGNAL_DETECTED",
         detail: JSON.stringify({
           signal: "CHECKOUT_ABANDONED",
-          summary: `Abandoned cart of ${currency} ${amount} at step ${dropoff.step}`,
+          summary: `Abandoned cart of ${formatMoney(amount)} at step ${dropoff.step}`,
           metadata: eventPayload,
         }),
       },
@@ -158,17 +157,17 @@ async function main() {
 
   // 3. SUBSCRIPTION_FAILURE (13 cases)
   const subscriptionPlans = [
-    { name: "Pro Plan (Monthly)", priceUSD: 49, reason: "card_expired", risk: 0.60 },
-    { name: "Team Tier (Monthly)", priceUSD: 199, reason: "insufficient_funds", risk: 0.50 },
-    { name: "Enterprise SaaS (Annual)", priceUSD: 2400, reason: "mandate_revoked", risk: 0.75 },
-    { name: "Growth Suite (Monthly)", priceUSD: 499, reason: "issuer_declined", risk: 0.40 },
+    { name: "Pro Plan (Monthly)", price: 1499, reason: "card_expired", risk: 0.60 },
+    { name: "Team Tier (Monthly)", price: 4999, reason: "insufficient_funds", risk: 0.50 },
+    { name: "Enterprise SaaS (Annual)", price: 98000, reason: "mandate_revoked", risk: 0.75 },
+    { name: "Growth Suite (Monthly)", price: 12999, reason: "issuer_declined", risk: 0.40 },
   ];
 
   for (let i = 1; i <= 13; i++) {
     const cust = createdCustomers[(i + 4) % createdCustomers.length];
     const plan = subscriptionPlans[i % subscriptionPlans.length];
-    const amount = plan.priceUSD;
-    const currency = "USD";
+    const amount = plan.price;
+    const currency = DEMO_CURRENCY;
 
     const caseItem = await prisma.case.create({
       data: {
@@ -207,7 +206,7 @@ async function main() {
         action: "SIGNAL_DETECTED",
         detail: JSON.stringify({
           signal: "SUBSCRIPTION_CHARGE_FAILED",
-          summary: `Recurring charge failed for ${plan.name} ($${amount}) due to ${plan.reason}`,
+          summary: `Recurring charge failed for ${plan.name} (${formatMoney(amount)}) due to ${plan.reason}`,
           metadata: eventPayload,
         }),
       },
@@ -225,8 +224,8 @@ async function main() {
   for (let i = 1; i <= 13; i++) {
     const cust = createdCustomers[(i + 1) % createdCustomers.length];
     const aging = receivableAging[i % receivableAging.length];
-    const amount = 3500 + i * 1150;
-    const currency = "USD";
+    const amount = 35000 + i * 11500;
+    const currency = DEMO_CURRENCY;
 
     const caseItem = await prisma.case.create({
       data: {
@@ -242,7 +241,7 @@ async function main() {
     const eventPayload = {
       source: "erp_invoicing",
       invoiceNumber: `INV-2026-${8000 + i * 37}`,
-      poNumber: `PO-US-${10000 + i * 49}`,
+      poNumber: `PO-IN-${10000 + i * 49}`,
       daysOverdue: aging.days,
       agingBucket: aging.bucket,
       issueDate: new Date(Date.now() - (aging.days + 30) * 86400000).toISOString(),
@@ -267,7 +266,7 @@ async function main() {
         action: "SIGNAL_DETECTED",
         detail: JSON.stringify({
           signal: "INVOICE_OVERDUE",
-          summary: `Invoice ${eventPayload.invoiceNumber} ($${amount}) is ${aging.days} days overdue`,
+          summary: `Invoice ${eventPayload.invoiceNumber} (${formatMoney(amount)}) is ${aging.days} days overdue`,
           metadata: eventPayload,
         }),
       },

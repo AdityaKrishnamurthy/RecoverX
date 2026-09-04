@@ -23,7 +23,7 @@ $$\text{Detect} \longrightarrow \text{Diagnose} \longrightarrow \text{Decide} \l
 
 | Buildathon Bar Criterion | Platform Proof Point & Implementation |
 |---|---|
-| **Measured Money Recovered** | Live KPI strip & Analytics dashboard sum exact recovered dollars ($195,000+ across seeded cases). |
+| **Simulated Recovery** | The queue and analytics sum INR amounts recorded by successful simulated interventions. |
 | **Stopping Rules Enforced** | All workflows enforce strict bounded attempts (max 3-4 tries), cool-down periods, and halt states (`STOPPED`). |
 | **Immutable Audit Trail** | 100% trace completeness. Every model inference, provider latency, and simulated outcome is forensically logged with 1-click JSON/CSV export. |
 | **Compliant Escalations** | High-exposure delinquency (60+ days) routes cleanly to Senior Human FinOps queues without automated spamming. |

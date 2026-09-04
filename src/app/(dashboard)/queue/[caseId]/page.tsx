@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { StatusBadge, WorkflowTypeBadge } from "@/components/status-badge";
 import { CaseTimeline } from "@/components/case-timeline";
+import { formatMoney } from "@/lib/money";
 
 export const dynamic = "force-dynamic";
 
@@ -37,8 +38,6 @@ export default async function CaseDetailPage({
   if (!caseItem) {
     notFound();
   }
-
-  const currencySym = caseItem.currency === "INR" ? "₹" : "$";
 
   return (
     <div className="flex-1 flex flex-col">
@@ -66,7 +65,7 @@ export default async function CaseDetailPage({
             <div>
               <span className="text-muted-foreground">Original At-Risk: </span>
               <span className="font-bold text-foreground tabular-nums">
-                {currencySym}{caseItem.amount.toLocaleString()}
+                {formatMoney(caseItem.amount, caseItem.currency)}
               </span>
             </div>
 
@@ -74,7 +73,7 @@ export default async function CaseDetailPage({
               <div>
                 <span className="text-muted-foreground">Measured Recovered: </span>
                 <span className="font-bold text-emerald-600 tabular-nums">
-                  {currencySym}{caseItem.recoveredAmount.toLocaleString()}
+                  {formatMoney(caseItem.recoveredAmount, caseItem.currency)}
                 </span>
               </div>
             )}
@@ -154,7 +153,7 @@ export default async function CaseDetailPage({
                     Promise-to-Pay Commitment Captured
                   </div>
                   <div className="text-[11px] text-muted-foreground">
-                    Promised Amount: {currencySym}{caseItem.promiseToPay.promisedAmount.toLocaleString()} • Target Date: {new Date(caseItem.promiseToPay.promisedDate).toLocaleDateString()}
+                    Promised Amount: {formatMoney(caseItem.promiseToPay.promisedAmount, caseItem.currency)} • Target Date: {new Date(caseItem.promiseToPay.promisedDate).toLocaleDateString()}
                   </div>
                 </div>
               </div>

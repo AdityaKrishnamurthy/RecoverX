@@ -9,6 +9,7 @@ import { executeWithFallback } from "@/lib/ai/provider";
 import { IngestionEventSchema } from "@/lib/validation/event-schema";
 import { formatAuditLogsAsJSON, formatAuditLogsAsCSV, type AuditExportRecord } from "@/lib/export/audit-export";
 import { recoveryPolicy } from "@/lib/recovery-policy";
+import { formatMoney } from "@/lib/money";
 import prisma from "@/lib/prisma";
 
 afterAll(() => prisma.$disconnect());
@@ -104,6 +105,14 @@ test("seeds cases, customers and audits in a disposable database", async () => {
   await expect(prisma.case.count()).resolves.toBe(52);
   await expect(prisma.customer.count()).resolves.toBe(12);
   await expect(prisma.auditLogEntry.count()).resolves.toBe(52);
+  await expect(prisma.case.count({ where: { currency: "INR" } })).resolves.toBe(52);
+});
+
+test("formats rupees with Indian grouping and preserves explicit legacy currencies", () => {
+  expect(formatMoney(1234567.5)).toBe("₹12,34,567.50");
+  expect(formatMoney(100, "USD")).toContain("$100.00");
+  expect(classifyReceivableAging({ daysOverdue: 35 }, 60_000, "INR").collectionStrategy)
+    .toBe("PROMISE_TO_PAY_CAPTURE");
 });
 
 test("stops an inactive case even before its first attempt", () => {

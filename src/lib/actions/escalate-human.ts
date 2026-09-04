@@ -1,3 +1,4 @@
+import { formatMoney } from "@/lib/money";
 import prisma from "@/lib/prisma";
 
 export async function executeEscalateHuman(interventionId: string) {
@@ -11,7 +12,7 @@ export async function executeEscalateHuman(interventionId: string) {
   const caseItem = intervention.case;
   const ticketId = `TICK-OPS-${Math.floor(1000 + Math.random() * 9000)}`;
 
-  const outcomeMessage = `[SIMULATED] Case escalated to FinOps Senior Account Management. Ticket ${ticketId} assigned. High-exposure receivable (${caseItem.currency} ${caseItem.amount}) requiring manual debt-resolution protocol.`;
+  const outcomeMessage = `[SIMULATED] Case escalated to FinOps Senior Account Management. Ticket ${ticketId} assigned. High-exposure receivable (${formatMoney(caseItem.amount, caseItem.currency)}) requiring manual debt-resolution protocol.`;
 
   await prisma.intervention.update({
     where: { id: interventionId },

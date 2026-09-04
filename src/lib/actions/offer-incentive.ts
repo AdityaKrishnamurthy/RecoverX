@@ -1,3 +1,4 @@
+import { formatMoney } from "@/lib/money";
 import prisma from "@/lib/prisma";
 
 export async function executeOfferIncentive(interventionId: string) {
@@ -17,7 +18,7 @@ export async function executeOfferIncentive(interventionId: string) {
   const isConverted = Math.random() < 0.70;
 
   const outcomeMessage = isConverted
-    ? `[SIMULATED] Targeted ${discountPct}% incentive (${promoCode}) redeemed by ${caseItem.customer.name}. Recovered net checkout value: ${caseItem.currency} ${discountedAmount}.`
+    ? `[SIMULATED] Targeted ${discountPct}% incentive (${promoCode}) redeemed by ${caseItem.customer.name}. Recovered net checkout value: ${formatMoney(discountedAmount, caseItem.currency)}.`
     : `[SIMULATED] Incentive offer ${promoCode} sent to ${caseItem.customer.email}. Customer viewed offer; cart expires in 24h.`;
 
   await prisma.intervention.update({

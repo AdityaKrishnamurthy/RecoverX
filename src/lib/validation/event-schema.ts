@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DEMO_CURRENCY } from "@/lib/money";
 
 export const IngestionEventSchema = z.object({
   eventType: z.enum([
@@ -8,7 +9,7 @@ export const IngestionEventSchema = z.object({
     "INVOICE_OVERDUE",
   ]),
   amount: z.number().positive("Amount must be greater than 0"),
-  currency: z.string().default("USD"),
+  currency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/).default(DEMO_CURRENCY),
   customer: z.object({
     name: z.string().min(1, "Customer name is required"),
     email: z.string().email("Valid customer email is required"),

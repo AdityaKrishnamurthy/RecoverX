@@ -23,7 +23,7 @@ export async function diagnoseCaseById(caseId: string) {
     rawPayload = {};
   }
 
-  const preClass = preclassifyCase(caseItem.type, rawPayload, caseItem.amount);
+  const preClass = preclassifyCase(caseItem.type, rawPayload, caseItem.amount, caseItem.currency);
 
   const context: CaseDiagnosisContext = {
     caseId: caseItem.id,

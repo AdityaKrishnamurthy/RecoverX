@@ -1,5 +1,7 @@
 "use client";
 
+import { formatMoney } from "@/lib/money";
+
 import { useState, useMemo } from "react";
 import Link from "next/link";
 import { 
@@ -203,7 +205,6 @@ export function CaseTable({ initialCases }: CaseTableProps) {
               </TableRow>
             ) : (
               filteredCases.map((c) => {
-                const currencySym = c.currency === "INR" ? "₹" : "$";
                 const riskPct = Math.round(c.riskScore * 100);
 
                 return (
@@ -228,10 +229,10 @@ export function CaseTable({ initialCases }: CaseTableProps) {
                     </TableCell>
 
                     <TableCell className="py-3.5 text-right font-mono font-bold text-sm tabular-nums text-foreground">
-                      {currencySym}{c.amount.toLocaleString()}
+                      {formatMoney(c.amount, c.currency)}
                       {c.recoveredAmount && (
                         <div className="text-xs text-emerald-600 font-medium">
-                          +{currencySym}{c.recoveredAmount.toLocaleString()} rec.
+                          +{formatMoney(c.recoveredAmount, c.currency)} rec.
                         </div>
                       )}
                     </TableCell>

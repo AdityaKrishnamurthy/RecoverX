@@ -1,3 +1,4 @@
+import { formatMoney } from "@/lib/money";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { IngestionEventSchema } from "@/lib/validation/event-schema";
@@ -72,7 +73,7 @@ export async function POST(req: NextRequest) {
         action: "SIGNAL_INGESTED",
         detail: JSON.stringify({
           signal: data.eventType,
-          summary: `Signal ${data.eventType} ingested for ${customer.name} (${data.currency} ${data.amount})`,
+          summary: `Signal ${data.eventType} ingested for ${customer.name} (${formatMoney(data.amount, data.currency)})`,
           metadata: data.payload,
         }),
       },

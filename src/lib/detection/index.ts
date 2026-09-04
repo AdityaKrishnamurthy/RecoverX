@@ -8,16 +8,16 @@ export * from "./checkout-abandonment";
 export * from "./subscription-failure";
 export * from "./receivable-overdue";
 
-export function preclassifyCase(type: string, payload: Record<string, unknown>, amount: number) {
+export function preclassifyCase(type: string, payload: Record<string, unknown>, amount: number, currency = "USD") {
   switch (type) {
     case "PAYMENT_RETRY":
       return { type, ...classifyPaymentFailure(payload) };
     case "CHECKOUT_ABANDONMENT":
-      return { type, ...classifyCheckoutAbandonment(payload, amount) };
+      return { type, ...classifyCheckoutAbandonment(payload, amount, currency) };
     case "SUBSCRIPTION_FAILURE":
       return { type, ...classifySubscriptionFailure(payload) };
     case "RECEIVABLE_OVERDUE":
-      return { type, ...classifyReceivableAging(payload, amount) };
+      return { type, ...classifyReceivableAging(payload, amount, currency) };
     default:
       return { type, unclassified: true };
   }

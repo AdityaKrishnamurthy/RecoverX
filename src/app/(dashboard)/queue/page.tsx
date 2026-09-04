@@ -5,6 +5,7 @@ import { CaseTable } from "@/components/case-table";
 import { Layers } from "lucide-react";
 
 import { DemoControls } from "@/components/demo-controls";
+import { DEMO_CURRENCY } from "@/lib/money";
 
 export const dynamic = "force-dynamic";
 
@@ -18,8 +19,9 @@ export default async function QueuePage() {
     orderBy: { createdAt: "desc" },
   });
 
-  const totalAtRisk = cases.reduce((acc, c) => acc + c.amount, 0);
-  const totalRecovered = cases.reduce((acc, c) => acc + (c.recoveredAmount || 0), 0);
+  const inrCases = cases.filter((c) => c.currency === DEMO_CURRENCY);
+  const totalAtRisk = inrCases.reduce((acc, c) => acc + c.amount, 0);
+  const totalRecovered = inrCases.reduce((acc, c) => acc + (c.recoveredAmount || 0), 0);
   const activeCasesCount = cases.filter((c) => c.status === "INTERVENING" || c.status === "DETECTED" || c.status === "DIAGNOSING").length;
   const recoveredCasesCount = cases.filter((c) => c.status === "RECOVERED").length;
   const recoveryRate = cases.length > 0 ? (recoveredCasesCount / cases.length) * 100 : 0;
@@ -29,7 +31,7 @@ export default async function QueuePage() {
     totalRecovered,
     recoveryRate,
     activeCasesCount,
-    currency: "USD",
+    currency: DEMO_CURRENCY,
   };
 
   return (

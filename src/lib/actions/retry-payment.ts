@@ -1,3 +1,4 @@
+import { formatMoney } from "@/lib/money";
 import prisma from "@/lib/prisma";
 
 export interface RetryPaymentResult {
@@ -37,7 +38,7 @@ export async function executeRetryPayment(interventionId: string): Promise<Retry
   const authCode = `auth_sim_${Math.random().toString(36).substring(2, 9).toUpperCase()}`;
 
   const outcomeMessage = isSuccess
-    ? `[SIMULATED] Gateway auto-retry succeeded via ${intervention.channel || "Payment Gateway"}. Auth Code: ${authCode}. Amount captured: ${caseItem.currency} ${caseItem.amount}.`
+    ? `[SIMULATED] Gateway auto-retry succeeded via ${intervention.channel || "Payment Gateway"}. Auth Code: ${authCode}. Amount captured: ${formatMoney(caseItem.amount, caseItem.currency)}.`
     : `[SIMULATED] Gateway auto-retry failed: 51_insufficient_funds (soft decline). Backoff schedule updated.`;
 
   await prisma.intervention.update({

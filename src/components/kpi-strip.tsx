@@ -1,5 +1,6 @@
 import { ArrowUpRight, TrendingUp, AlertTriangle, CheckCircle2, ShieldAlert } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
+import { formatMoney } from "@/lib/money";
 
 export interface KpiData {
   totalAtRisk: number;
@@ -14,7 +15,6 @@ interface KpiStripProps {
 }
 
 export function KpiStrip({ data }: KpiStripProps) {
-  const currencySymbol = data?.currency === "INR" ? "₹" : "$";
   const atRisk = data?.totalAtRisk ?? 0;
   const recovered = data?.totalRecovered ?? 0;
   const rate = data?.recoveryRate ?? 0;
@@ -28,7 +28,7 @@ export function KpiStrip({ data }: KpiStripProps) {
         <CardContent className="p-5">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Total Revenue At Risk
+              Revenue At Risk (INR)
             </span>
             <div className="size-7 rounded-md bg-amber-500/10 text-amber-600 flex items-center justify-center">
               <AlertTriangle className="size-4" />
@@ -36,7 +36,7 @@ export function KpiStrip({ data }: KpiStripProps) {
           </div>
           <div className="mt-3 flex items-baseline gap-2">
             <div className="text-3xl font-extrabold font-mono tracking-tight tabular-nums text-foreground">
-              {currencySymbol}{atRisk.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+              {formatMoney(atRisk, data?.currency)}
             </div>
             <span className="text-[11px] text-amber-600 font-medium">Under Monitoring</span>
           </div>
@@ -49,7 +49,7 @@ export function KpiStrip({ data }: KpiStripProps) {
         <CardContent className="p-5">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Measured Recovered
+              Simulated Recovery (INR)
             </span>
             <div className="size-7 rounded-md bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
               <CheckCircle2 className="size-4" />
@@ -57,7 +57,7 @@ export function KpiStrip({ data }: KpiStripProps) {
           </div>
           <div className="mt-3 flex items-baseline gap-2">
             <div className="text-3xl font-extrabold font-mono tracking-tight tabular-nums text-emerald-600">
-              {currencySymbol}{recovered.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+              {formatMoney(recovered, data?.currency)}
             </div>
             <span className="text-[11px] text-emerald-600 font-medium flex items-center">
               <ArrowUpRight className="size-3 mr-0.5" />

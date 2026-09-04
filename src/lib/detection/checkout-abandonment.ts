@@ -1,3 +1,5 @@
+import { demoThreshold } from "@/lib/money";
+
 export interface CheckoutAbandonmentClassification {
   dropoffStage: "PAYMENT_METHOD" | "SHIPPING" | "OTP_VERIFICATION" | "DISCOUNT_ERROR" | "CART_REVIEW";
   intentLevel: "VERY_HIGH" | "HIGH" | "MEDIUM" | "LOW";
@@ -8,7 +10,8 @@ export interface CheckoutAbandonmentClassification {
 
 export function classifyCheckoutAbandonment(
   payload: Record<string, unknown>,
-  amount: number
+  amount: number,
+  currency = "USD",
 ): CheckoutAbandonmentClassification {
   const step = String(payload.dropoffStep || "").toLowerCase();
   const sessionSec = Number(payload.sessionDurationSeconds || 0);
@@ -27,9 +30,10 @@ export function classifyCheckoutAbandonment(
       : "MEDIUM";
 
   const incentiveEligible =
-    dropoffStage === "SHIPPING" || dropoffStage === "DISCOUNT_ERROR" || (amount > 100 && payload.appliedDiscount === null);
+    dropoffStage === "SHIPPING" || dropoffStage === "DISCOUNT_ERROR" ||
+    (amount > demoThreshold(100, currency) && payload.appliedDiscount === null);
 
-  const recommendedIncentivePct = incentiveEligible ? (amount > 500 ? 15 : 10) : 0;
+  const recommendedIncentivePct = incentiveEligible ? (amount > demoThreshold(500, currency) ? 15 : 10) : 0;
   const riskScore = dropoffStage === "DISCOUNT_ERROR" ? 0.60 : dropoffStage === "SHIPPING" ? 0.50 : 0.35;
 
   return {

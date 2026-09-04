@@ -1,3 +1,4 @@
+import { demoThreshold, formatMoney } from "@/lib/money";
 import { generateObject } from "ai";
 import { z } from "zod";
 import { executeWithFallback, LLMProviderName, ExecutionResult } from "./provider";
@@ -81,7 +82,8 @@ export function generateDeterministicDiagnosis(context: CaseDiagnosisContext): D
 
   if (type === "CHECKOUT_ABANDONMENT") {
     const step = String(payload.dropoffStep || "").toLowerCase();
-    if (step.includes("shipping") || step.includes("discount") || (payload.appliedDiscount === null && context.amount > 100)) {
+    if (step.includes("shipping") || step.includes("discount") ||
+        (payload.appliedDiscount === null && context.amount > demoThreshold(100, context.currency))) {
       return {
         rootCause: "Price sensitivity and checkout friction at final order summary.",
         confidence: 0.88,
@@ -135,14 +137,14 @@ export function generateDeterministicDiagnosis(context: CaseDiagnosisContext): D
 
   // RECEIVABLE_OVERDUE
   const days = Number(payload.daysOverdue || 0);
-  if (days >= 60 || context.amount >= 10000) {
+  if (days >= 60 || context.amount >= demoThreshold(10000, context.currency)) {
     return {
       rootCause: `Severe B2B receivables delinquency (${days} days overdue, high exposure).`,
       confidence: 0.93,
       recommendedAction: "ESCALATE_HUMAN",
       suggestedDelaySeconds: 0,
       reasoning: `Receivable exceeds compliance aging threshold (${days} days). Account manager direct escalation triggered.`,
-      customerOutreachMessage: `URGENT: Invoice ${payload.invoiceNumber} for ${context.currency} ${context.amount} is ${days} days overdue. An account manager has been assigned to assist with reconciliation.`,
+      customerOutreachMessage: `URGENT: Invoice ${payload.invoiceNumber} for ${formatMoney(context.amount, context.currency)} is ${days} days overdue. An account manager has been assigned to assist with reconciliation.`,
     };
   }
 
@@ -152,7 +154,7 @@ export function generateDeterministicDiagnosis(context: CaseDiagnosisContext): D
     recommendedAction: "SEND_REMINDER",
     suggestedDelaySeconds: 86400,
     reasoning: "Compliant polite statement reminder with Promise-to-Pay tracking link dispatched to accounts payable contact.",
-    customerOutreachMessage: `Statement Reminder: Invoice ${payload.invoiceNumber} (${context.currency} ${context.amount}) was due on ${payload.dueDate ? String(payload.dueDate).slice(0, 10) : "last month"}. Please confirm payment schedule.`,
+    customerOutreachMessage: `Statement Reminder: Invoice ${payload.invoiceNumber} (${formatMoney(context.amount, context.currency)}) was due on ${payload.dueDate ? String(payload.dueDate).slice(0, 10) : "last month"}. Please confirm payment schedule.`,
   };
 }
 
@@ -174,7 +176,7 @@ Strict Rules:
   const userPrompt = `Analyze this revenue recovery case:
 - Case ID: ${context.caseId}
 - Workflow Type: ${context.type}
-- Amount: ${context.currency} ${context.amount}
+- Amount: ${formatMoney(context.amount, context.currency)}
 - Customer: ${context.customerName} (${context.customerSegment}) <${context.customerEmail}>
 - Signal Payload:
 ${JSON.stringify(context.rawEventPayload, null, 2)}

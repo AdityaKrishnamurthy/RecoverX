@@ -1,3 +1,4 @@
+import { formatMoney } from "@/lib/money";
 import prisma from "@/lib/prisma";
 
 export async function executeRequestCardUpdate(interventionId: string) {
@@ -13,7 +14,7 @@ export async function executeRequestCardUpdate(interventionId: string) {
   const portalToken = `upd_tok_${Math.random().toString(36).substring(2, 10)}`;
 
   const outcomeMessage = isCustomerUpdated
-    ? `[SIMULATED] Customer ${caseItem.customer.name} updated card details via secure portal (${portalToken}). Subscription / payment method refreshed and charged ${caseItem.currency} ${caseItem.amount}.`
+    ? `[SIMULATED] Customer ${caseItem.customer.name} updated card details via secure portal (${portalToken}). Subscription / payment method refreshed and charged ${formatMoney(caseItem.amount, caseItem.currency)}.`
     : `[SIMULATED] Card update link dispatched to ${caseItem.customer.email}. Awaiting customer submission.`;
 
   await prisma.intervention.update({
