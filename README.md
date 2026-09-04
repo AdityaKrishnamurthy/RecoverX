@@ -1,105 +1,62 @@
-# ⚡ RecoverX - Autonomous Payment Recovery Agent
+# RecoverX
 
 [![CI](https://github.com/AdityaKrishnamurthy/RecoverX/actions/workflows/ci.yml/badge.svg)](https://github.com/AdityaKrishnamurthy/RecoverX/actions/workflows/ci.yml)
 
-> **Autonomous FinOps Recovery Agent** that detects revenue at risk, determines the optimal intervention using LLM-assisted forensic diagnosis, and executes bounded recovery workflows — across payment retries, abandoned checkouts, failed subscriptions, and overdue B2B receivables. Built for the **Razorpay Buildathon: AI Revenue Recovery Track**.
+RecoverX detects failed payments, abandoned checkouts, subscription failures, and overdue invoices. It diagnoses each signal, chooses a bounded intervention, and records the simulated result in an exportable audit trail.
 
----
+Solo project for the **Razorpay Buildathon 2026**.
 
-## 🎯 The Problem & The Solution
+[Run locally](#run-locally) · [Verify a recovery](#verify-a-recovery) · [Deploy the demo](#deploy-the-demo)
 
-Revenue loss rarely happens in one clean step:
-1. **Payment Failures**: Transient network timeouts vs expired cards vs issuer velocity limits.
-2. **Checkout Drop-offs**: Price friction vs missing local payment methods (UPI/Wallets).
-3. **Subscription Failures**: Expired cards vs insufficient balances vs revoked auto-debit mandates.
-4. **B2B Receivables Delinquency**: Overdue aging invoices with uncaptured promise-to-pay commitments.
+<!-- Add the deployed URL and a detect → diagnose → recover → audit GIF here after deployment. -->
 
-Traditional systems either spam customers blindly or fail to intervene. **RecoverX** closes the loop with an autonomous 6-step lifecycle:
-$$\text{Detect} \longrightarrow \text{Diagnose} \longrightarrow \text{Decide} \longrightarrow \text{Execute} \longrightarrow \text{Recover/Escalate} \longrightarrow \text{Audit}$$
+| Workflow | Example intervention |
+| --- | --- |
+| Payment failure | Retry a transient failure or request a card update |
+| Abandoned checkout | Send a reminder or offer an incentive |
+| Failed subscription | Retry billing or request a new payment method |
+| Overdue receivable | Capture a promise to pay or escalate for human review |
 
----
+The sandbox simulates every payment, reminder, and escalation. Analytics total INR cases, while historical records retain their original currency. The dashboard also shows stopped cases, escalations, and cases with audit entries.
 
-## 🏆 Compliance & "The Bar" (PRD Validation)
+## Run locally
 
-| Buildathon Bar Criterion | Platform Proof Point & Implementation |
-|---|---|
-| **Simulated Recovery** | The queue and analytics sum INR amounts recorded by successful simulated interventions. |
-| **Stopping Rules Enforced** | All workflows enforce strict bounded attempts (max 3-4 tries), cool-down periods, and halt states (`STOPPED`). |
-| **Immutable Audit Trail** | 100% trace completeness. Every model inference, provider latency, and simulated outcome is forensically logged with 1-click JSON/CSV export. |
-| **Compliant Escalations** | High-exposure delinquency (60+ days) routes cleanly to Senior Human FinOps queues without automated spamming. |
+Use Node.js 24. From the repository root, copy `.env.example` to `.env`, then run:
 
----
-
-## 🛠️ Tech Stack
-
-- **Frontend**: Next.js 16 (App Router, TypeScript, Server Components), Tailwind CSS v4, shadcn/ui, `next-themes` (dark/light).
-- **Backend & APIs**: Next.js Route Handlers, Zod schema validation.
-- **Database & ORM**: SQLite (local file at `prisma/dev.db`) with Prisma ORM.
-- **Durable Orchestration**: Inngest durable functions (`step.run`, `step.sleep`, event triggers).
-- **Multi-LLM Abstraction**: Vercel AI SDK unifying **Groq**, **Mistral**, **NVIDIA**, and **Google Gemini** with a live-tested fallback chain and a deterministic rule-based safety net.
-
----
-
-## 🚀 Quick Start Guide
-
-### 1. Clone & Install Dependencies
-```bash
-git clone <repo-url>
-cd RecoverX
-npm install
-```
-
-### 2. Configure Environment Variables
-Copy `.env.local.example` to `.env.local`:
-```bash
-cp .env.local.example .env.local
-```
-
-The database is local SQLite, so `DATABASE_URL` doesn't need editing:
-```env
-DATABASE_URL="file:./dev.db"
-
-# Inngest Workflow — "test"/"local-test" work fine for `inngest dev`
-INNGEST_EVENT_KEY="local-test"
-INNGEST_SIGNING_KEY="local-test"
-
-# LLM Providers (Server-side only) — needed for real diagnosis/intervention calls.
-# Tried in this order until one succeeds, falling back to deterministic rules
-# if all are missing/unreachable: Groq -> Mistral -> NVIDIA -> Gemini.
-GROQ_API_KEY="your-groq-key"
-MISTRAL_API_KEY="your-mistral-key"
-NVIDIA_API_KEY="your-nvidia-key"
-GEMINI_API_KEY="your-gemini-key"
-```
-
-### 3. Initialize Database & Seed Batch
-```bash
+```sh
+npm ci
+npx prisma generate
 npx prisma db push
 npm run seed
-```
-
-### 4. Run Automated Test Suite
-```bash
-npm test
-```
-Runs 12 automated verification checks testing the detection engine, stopping rules, deterministic AI fallback, schema validations, and audit trail exports.
-
-### 5. Start Development Server
-```bash
 npm run dev
 ```
-Open [http://localhost:3000](http://localhost:3000) to access the interactive FinOps dashboard!
 
----
+Open [the recovery queue](http://localhost:3000/queue). The seed supplies 52 sample cases across four workflows. `npm run seed` skips a populated database. Use `npm run seed -- --reset` only when you want to replace disposable local data.
 
-## 🧩 Challenges & Technical Obstacles
+For durable workflows, set `INNGEST_DEV=1` in the app's environment and start a second terminal:
 
-- **LLM provider reliability**: the initial single-provider setup turned out to be non-functional in practice; we rebuilt it as a live-tested fallback chain (Groq → Mistral → NVIDIA → Gemini → deterministic rules) after real API calls surfaced several already-EOL'd model IDs no documentation flagged.
-- **Groq's strict JSON-schema mode** rejected Zod `.optional()` fields on structured-output calls — required switching those schema fields to `.nullable()`.
-- **Nested modal focus traps**: shadcn/Base UI's `Select` is modal by default, which fought the enclosing `Dialog`'s own focus trap (e.g. the "Simulate Signal" form) and broke the dropdown entirely; fixed by defaulting `Select` to `modal={false}`.
-- **Simplified persistence**: originally scoped against Postgres/Neon, moved to local SQLite so the demo is fully self-contained with no external database dependency.
+```sh
+npx -y inngest-cli@latest dev -u http://localhost:3000/api/inngest
+```
 
----
+Diagnosis works with deterministic rules. Optional provider keys are `GROQ_API_KEY`, `MISTRAL_API_KEY`, `NVIDIA_API_KEY`, and `GEMINI_API_KEY`.
 
-## 📄 License & Attribution
-Built for the Razorpay Buildathon 2026. Code under the [MIT License](./LICENSE).
+## Verify a recovery
+
+1. Open the queue and choose **Simulate Signal**. Submit a payment failure or overdue invoice, then open the new case.
+2. Check the case timeline for signal ingestion, diagnosis, intervention selection, and a simulated outcome. The Inngest dev server must be running for those last two steps.
+3. Open **Analytics** to verify rupee totals and recovery status. From **Audit**, export JSON or CSV and check that the case's events appear in order.
+4. Run `npm test` for detection, stopping rules, fallback, currency formatting, and audit export. The suite creates and seeds a disposable SQLite database.
+
+## Deploy the demo
+
+1. Create a Turso libSQL database and apply [the initial schema](prisma/turso-initial.sql) once. From a Bash terminal with the Turso CLI authenticated, use `turso db shell recoverx < prisma/turso-initial.sql` if the database is named `recoverx`.
+2. Import the repository into Vercel Hobby with the Next.js preset, repository root, Node.js 24, and automatic Git deployments from `main`. The committed build command generates Prisma and seeds an empty hosted database. Set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` in Production.
+3. Connect Inngest Cloud's free environment to Vercel, or set `INNGEST_EVENT_KEY` and `INNGEST_SIGNING_KEY` in the same environment and sync `https://<your-domain>/api/inngest`. Leave `INNGEST_DEV` unset in Production.
+4. Keep `DEMO_ALLOW_RESET=false` on the hosted workspace. Use sample data only. Verify a signal reaches a final simulated state and export its audit trail before sharing the URL.
+
+[Prisma and Turso setup](https://www.prisma.io/docs/orm/v6/overview/databases/turso) · [Inngest on Vercel](https://www.inngest.com/docs/durable-execution/deploying-functions/platforms/vercel)
+
+## License
+
+[MIT](LICENSE)
