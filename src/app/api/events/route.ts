@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { IngestionEventSchema } from "@/lib/validation/event-schema";
 import { diagnoseCaseById } from "@/lib/ai/engine";
+import { inngest } from "@/inngest/client";
 
 export const dynamic = "force-dynamic";
 
@@ -81,6 +82,19 @@ export async function POST(req: NextRequest) {
 
     // 5. Run automatic diagnosis
     const diagResult = await diagnoseCaseById(newCase.id);
+    let workflowQueued = false;
+    if (process.env.INNGEST_EVENT_KEY || process.env.INNGEST_DEV === "1") {
+      try {
+        await inngest.send({
+          id: newCase.id,
+          name: "recovery/case.triggered",
+          data: { caseId: newCase.id },
+        });
+        workflowQueued = true;
+      } catch (err) {
+        console.error("[Recovery workflow queue]", err instanceof Error ? err.message : "Could not queue event");
+      }
+    }
 
     return NextResponse.json(
       {
@@ -89,6 +103,7 @@ export async function POST(req: NextRequest) {
         status: "DIAGNOSED",
         case: diagResult.case,
         diagnosis: diagResult.diagnosis,
+        workflowQueued,
       },
       { status: 201 }
     );

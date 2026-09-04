@@ -6,6 +6,9 @@ import { DEMO_CURRENCY } from "@/lib/money";
 export const dynamic = "force-dynamic";
 
 export async function POST() {
+  if (process.env.TURSO_DATABASE_URL && process.env.DEMO_ALLOW_RESET !== "true") {
+    return NextResponse.json({ error: "Reset is disabled for hosted workspaces." }, { status: 403 });
+  }
   try {
     // 1. Clean tables
     await prisma.promiseToPay.deleteMany();

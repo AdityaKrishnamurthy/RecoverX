@@ -1,0 +1,4 @@
+{
+  "framework": "nextjs",
+  "buildCommand": "npx prisma generate && npm run seed -- --hosted-if-empty && npm run build"
+}

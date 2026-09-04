@@ -1,7 +1,6 @@
-import { PrismaClient } from "@prisma/client";
 import { DEMO_CURRENCY, formatMoney } from "../src/lib/money";
-
-const prisma = new PrismaClient();
+import prisma from "../src/lib/prisma";
+import type { Prisma } from "@prisma/client";
 
 const CUSTOMERS = [
   { name: "Acme Corp", email: "finance@acme.corp", phone: "+1-555-0192", segment: "ENTERPRISE" },
@@ -19,14 +18,23 @@ const CUSTOMERS = [
 ];
 
 async function main() {
-  console.log("🌱 Cleaning existing data...");
-  await prisma.promiseToPay.deleteMany();
-  await prisma.auditLogEntry.deleteMany();
-  await prisma.intervention.deleteMany();
-  await prisma.event.deleteMany();
-  await prisma.case.deleteMany();
-  await prisma.customer.deleteMany();
+  const hosted = Boolean(process.env.TURSO_DATABASE_URL);
+  const reset = process.argv.includes("--reset");
+  if (process.argv.includes("--hosted-if-empty") && !hosted) return;
+  if (hosted && reset) throw new Error("The seed command only resets local SQLite data.");
+  await prisma.$transaction(async (db) => {
+    if (reset) {
+      await db.case.deleteMany();
+      await db.customer.deleteMany();
+    } else if (await db.customer.count() > 0) {
+      console.log("Demo data already exists. Skipping seed.");
+      return;
+    }
+    await seed(db);
+  }, { timeout: 60_000 });
+}
 
+async function seed(prisma: Prisma.TransactionClient) {
   console.log("👤 Seeding customers...");
   const createdCustomers = [];
   for (const c of CUSTOMERS) {

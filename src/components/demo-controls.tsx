@@ -100,7 +100,8 @@ export function DemoControls() {
 
       const data = await res.json();
       if (res.ok) {
-        setResultMessage(`Case #${data.caseId.slice(0, 8)} created & diagnosed!`);
+        const outcome = data.workflowQueued ? "queued for recovery" : "diagnosed";
+        setResultMessage(`Case #${data.caseId.slice(0, 8)} ${outcome}.`);
         setTimeout(() => {
           setIsOpen(false);
           router.refresh();

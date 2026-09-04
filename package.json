@@ -17,6 +17,7 @@
     "@ai-sdk/mistral": "^4.0.35",
     "@ai-sdk/openai": "^4.0.50",
     "@base-ui/react": "^1.7.0",
+    "@prisma/adapter-libsql": "6.19.3",
     "@prisma/client": "^6.19.3",
     "ai": "^7.0.83",
     "class-variance-authority": "^0.7.1",
