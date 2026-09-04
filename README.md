@@ -1,5 +1,7 @@
 # ⚡ RecoverX - Autonomous Payment Recovery Agent
 
+[![CI](https://github.com/AdityaKrishnamurthy/RecoverX/actions/workflows/ci.yml/badge.svg)](https://github.com/AdityaKrishnamurthy/RecoverX/actions/workflows/ci.yml)
+
 > **Autonomous FinOps Recovery Agent** that detects revenue at risk, determines the optimal intervention using LLM-assisted forensic diagnosis, and executes bounded recovery workflows — across payment retries, abandoned checkouts, failed subscriptions, and overdue B2B receivables. Built for the **Razorpay Buildathon: AI Revenue Recovery Track**.
 
 ---
