@@ -11,6 +11,16 @@ Solo project for the **Razorpay Buildathon 2026**.
 
 **[Live Demo](https://recoverx-ebon.vercel.app/)** · [Run locally](#run-locally) · [Verify a recovery](#verify-a-recovery) · [Deploy the demo](#deploy-the-demo) · [License](LICENSE)
 
+## Screenshots
+
+**Recovery queue with seeded demo cases**
+
+![RecoverX: Recovery queue with seeded demo cases](docs/screenshots/overview.jpg)
+
+**Analytics and workflow recovery breakdown**
+
+![RecoverX: Analytics and workflow recovery breakdown](docs/screenshots/detail.jpg)
+
 ## Try It Out
 
 Open the [live app](https://recoverx-ebon.vercel.app/), navigate to **Queue**, and click **Simulate Signal**:
