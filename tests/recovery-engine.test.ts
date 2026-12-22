@@ -156,3 +156,23 @@ test("uses a deterministic diagnosis when every provider fails", async () => {
     vi.unstubAllEnvs();
   }
 });
+
+test("rejects oversized event payloads", () => {
+  const base = {
+    eventType: "PAYMENT_FAILED", amount: 100,
+    customer: { name: "A", email: "a@example.com" },
+  };
+  expect(IngestionEventSchema.safeParse({ ...base, payload: { note: "x".repeat(5000) } }).success).toBe(false);
+  expect(IngestionEventSchema.safeParse({ ...base, payload: { note: "ok" } }).success).toBe(true);
+});
+
+test("limits events per IP and caps cases per hour", async () => {
+  const { ipLimited, hourlyCapReached, EVENTS_PER_IP_PER_MINUTE, EVENTS_HOURLY_CAP } = await import("@/lib/ingest-guard");
+  const now = 1_000_000;
+  for (let i = 0; i < EVENTS_PER_IP_PER_MINUTE; i += 1) expect(ipLimited("203.0.113.9", now)).toBe(false);
+  expect(ipLimited("203.0.113.9", now)).toBe(true);
+  expect(ipLimited("198.51.100.1", now)).toBe(false);
+  expect(ipLimited("203.0.113.9", now + 61_000)).toBe(false);
+  expect(await hourlyCapReached(async () => EVENTS_HOURLY_CAP - 1)).toBe(false);
+  expect(await hourlyCapReached(async () => EVENTS_HOURLY_CAP)).toBe(true);
+});

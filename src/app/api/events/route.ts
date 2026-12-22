@@ -4,11 +4,22 @@ import prisma from "@/lib/prisma";
 import { IngestionEventSchema } from "@/lib/validation/event-schema";
 import { diagnoseCaseById } from "@/lib/ai/engine";
 import { inngest } from "@/inngest/client";
+import { clientIp, hourlyCapReached, ipLimited } from "@/lib/ingest-guard";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
   try {
+    if (ipLimited(clientIp(req.headers))) {
+      return NextResponse.json({ error: "Too many events. Try again in a minute." }, { status: 429 });
+    }
+    if (await hourlyCapReached((since) => prisma.case.count({ where: { createdAt: { gte: since } } }))) {
+      return NextResponse.json(
+        { error: "Hourly demo limit reached. Try again later." },
+        { status: 429, headers: { "Retry-After": "600" } }
+      );
+    }
+
     const rawBody = await req.json();
     const parseResult = IngestionEventSchema.safeParse(rawBody);
 
@@ -110,6 +121,6 @@ export async function POST(req: NextRequest) {
   } catch (err: unknown) {
     const errorMsg = err instanceof Error ? err.message : String(err);
     console.error("[Ingestion API Error]:", errorMsg);
-    return NextResponse.json({ error: "Internal Server Error", detail: errorMsg }, { status: 500 });
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }
