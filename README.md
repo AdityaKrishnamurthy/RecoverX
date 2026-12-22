@@ -1,14 +1,22 @@
 # RecoverX
 
 [![CI](https://github.com/AdityaKrishnamurthy/RecoverX/actions/workflows/ci.yml/badge.svg)](https://github.com/AdityaKrishnamurthy/RecoverX/actions/workflows/ci.yml)
+[![Live Demo](https://img.shields.io/badge/demo-live-0ea5e9)](https://recoverx-ebon.vercel.app/)
+[![Next.js](https://img.shields.io/badge/Next.js-16-000000)](https://nextjs.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-RecoverX detects failed payments, abandoned checkouts, subscription failures, and overdue invoices. It diagnoses each signal, chooses a bounded intervention, and records the simulated result in an exportable audit trail.
+**Autonomous AI revenue recovery agent.** RecoverX detects failed payments, abandoned checkouts, subscription failures, and overdue invoices—diagnosing each signal with an LLM fallback chain, executing bounded durable workflows via Inngest, and recording every decision in an exportable audit trail.
 
 Solo project for the **Razorpay Buildathon 2026**.
 
-[Run locally](#run-locally) · [Verify a recovery](#verify-a-recovery) · [Deploy the demo](#deploy-the-demo)
+**[Live Demo](https://recoverx-ebon.vercel.app/)** · [Run locally](#run-locally) · [Verify a recovery](#verify-a-recovery) · [Deploy the demo](#deploy-the-demo) · [License](LICENSE)
 
-<!-- Add the deployed URL and a detect → diagnose → recover → audit GIF here after deployment. -->
+## Try It Out
+
+Open the [live app](https://recoverx-ebon.vercel.app/), navigate to **Queue**, and click **Simulate Signal**:
+- Submit a **payment failure** or **overdue invoice** and open the newly created case to inspect the live signal → diagnosis → intervention → simulated outcome timeline.
+- Visit **Analytics** for INR recovery totals, stop counters, and escalation breakdowns.
+- Visit **Audit** to export the case event history as JSON or CSV.
 
 | Workflow | Example intervention |
 | --- | --- |
